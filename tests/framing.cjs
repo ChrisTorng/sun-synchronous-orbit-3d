@@ -5,6 +5,7 @@ const {chromium} = require('playwright-core');
 
 const CHROME = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(p=>fs.existsSync(p));
 if(!CHROME)throw new Error('System Chromium/Chrome is not installed on runner');
+async function run(){
 const browser = await chromium.launch({headless:true,executablePath:CHROME,args:['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader']});
 let failed = false;
 const tests = [
@@ -70,3 +71,5 @@ try{
 } catch(e) {failed=true;console.error(e.stack||e)}
 finally {await browser.close()}
 if(failed)process.exit(1);
+
+run().catch(error=>{console.error(error.stack||error);process.exitCode=1});
