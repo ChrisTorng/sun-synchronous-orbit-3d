@@ -72,4 +72,5 @@ try{
 finally {await browser.close()}
 if(failed)process.exit(1);
 
+}
 run().catch(error=>{console.error(error.stack||error);process.exitCode=1});
