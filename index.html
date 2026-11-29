@@ -264,6 +264,21 @@ function init(){
  orbitGroup=new THREE.Group();scene.add(orbitGroup);
  axis=new THREE.ArrowHelper(V(0,0,1),V(0,0,-RE*1.18),RE*2.36,0xa3c1ec,330,110);scene.add(axis);
  new ResizeObserver(resize).observe(out('canvas'));resize();out('stats').open=window.innerWidth>820;const mq=window.matchMedia('(min-width:821px)');out('advancedControls').open=mq.matches;mq.addEventListener('change',e=>{out('advancedControls').open=e.matches;requestAnimationFrame(resize)});out('advancedControls').addEventListener('toggle',()=>requestAnimationFrame(resize));refresh();
+ // Small public diagnostics surface for repeatable framing regression tests.
+ window.__orbitDebug=()=>{
+   camera.updateMatrixWorld();
+   const origin=V(0,0,0).project(camera);
+   const orbitPoints=Array.from({length:96},(_,k)=>at(readouts,2*Math.PI*k/96).project(camera));
+   return {
+     cameraType:camera.type,
+     originX:origin.x,originY:origin.y,
+     maxOrbitX:Math.max(...orbitPoints.map(v=>Math.abs(v.x))),
+     maxOrbitY:Math.max(...orbitPoints.map(v=>Math.abs(v.y))),
+     target:controls.target.toArray(),
+     zoom:camera.zoom,
+     viewWidth:out('canvas').clientWidth,viewHeight:out('canvas').clientHeight
+   };
+ };
  requestAnimationFrame(frame)
 }
 function refresh(){
