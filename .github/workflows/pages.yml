@@ -36,6 +36,13 @@ jobs:
           pathlib.Path('/tmp/orbit.mjs').write_text(scripts[0], encoding='utf-8')
           PY
           node --check /tmp/orbit.mjs
+      - name: Browser regression — full orbit must fit every screen
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/orbit-browser-test
+          npm install --prefix /tmp/orbit-browser-test --no-audit --no-fund playwright-core@1.56.1
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/orbit-http.log 2>&1 &
+          NODE_PATH=/tmp/orbit-browser-test/node_modules node tests/framing.cjs
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload static website
