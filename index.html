@@ -17,7 +17,7 @@ input[type=range]{width:100%;accent-color:#78b9ff;cursor:pointer;min-height:26px
 button{font:inherit;color:var(--fg);padding:7px 11px;border:1px solid #456181;background:#1c3656;border-radius:7px;cursor:pointer;touch-action:manipulation}button:hover{background:#275178}button:focus-visible,input:focus-visible{outline:2px solid #73b8ff;outline-offset:2px}
 button.active{background:#285b68;border-color:var(--green)}button:disabled{opacity:.45;cursor:default}
 .presets button{font-size:12px;padding:5px 9px}.small{font-size:12px;color:var(--muted)}.note{background:#162843;padding:10px;border-left:3px solid #77b8ff;font-size:12px}
-#view{position:relative;min-height:450px;overflow:hidden}#canvas{position:absolute;inset:0}
+#view{position:relative;min-width:0;min-height:0;overflow:hidden}#canvas{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}#canvas canvas{display:block;max-width:none}
 .info{position:absolute;left:14px;bottom:14px;background:#0c152bc9;border:1px solid #314766;border-radius:9px;padding:10px 12px;max-width:min(440px,calc(100% - 28px));font-size:13px;backdrop-filter:blur(6px)}.info details summary{cursor:pointer;color:#a7c9ea;font-size:12px}.info details[open] .metrics{padding-top:8px}.viewbar{position:absolute;top:10px;left:10px;display:flex;gap:5px;z-index:2;flex-wrap:wrap;max-width:calc(100% - 20px)}.viewbar button{font-size:12px;padding:5px 7px;background:#102642e6;border-color:#33516e}.presets{gap:5px}.presets button{font-size:12px;padding:6px 8px}.advanced>summary{display:none}.advanced-body{padding-top:4px}.quick-result{font-size:13px;padding:7px 2px 2px;color:#bfdbf4;white-space:nowrap}.quick-result strong{color:#ffcb62}.advanced[open]>.advanced-body{display:block}
 .metrics{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}.metrics strong{color:var(--fg);font-variant-numeric:tabular-nums}.metrics span{color:var(--muted)}.sun{color:var(--green)}.eclipse{color:var(--red)}
 .legend{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:5px;padding:9px;background:#0c152bc4;border-radius:8px;font-size:12px}
@@ -102,7 +102,7 @@ h1{font-size:13px}
 <div class="small">預設以 J2 地球非球形重力效應，計算該高度近似太陽同步所需傾角。</div>
 <h3>圖層</h3>
 <div class="row"><label><input type="checkbox" id="showShadow" checked>地球本影</label><label><input type="checkbox" id="showGrid" checked>經緯線</label><label><input type="checkbox" id="showSun" checked>太陽光方向</label></div>
-<div class="note" style="margin-top:13px"><strong>操作方式：</strong>拖曳旋轉 3D 視角；滾輪縮放。先選「06:00 晨昏」，將視角朝太陽光箭頭的方向觀看軌道平面，再調成 10:30 或 12:00 比較。調整日期則能理解為什麼不是全年完美 90°。</div>
+<div class="note" style="margin-top:13px"><strong>操作方式：</strong>拖曳旋轉 3D 視角；滾輪或雙指可縮小，放大最多只能到完整軌道仍在畫面內。先選「06:00 晨昏」，將視角朝太陽光箭頭的方向觀看軌道平面，再調成 10:30 或 12:00 比較。調整日期則能理解為什麼不是全年完美 90°。</div>
 <footer>比例說明：地球半徑、軌道半徑、陰影寬度和衛星位置使用同一空間尺度。衛星發光小點、箭頭、光線符號及線條粗細僅為視覺標記，不按比例。模型使用圓形軌道、簡化的均勻歲差（J2）、均速太陽視黃經與太陽光平行近似；非精密星曆或碰撞分析工具。<br><a href="https://github.com/ChrisTorng/sun-synchronous-orbit-3d" target="_blank" rel="noopener" style="color:#89caff">原始碼與計算假設</a></footer>
 </div></details>
 </aside>
@@ -200,29 +200,60 @@ function drawSun(sun){
  beam.add(new THREE.ArrowHelper(dir,orig,length,0xffcf71,RE*.13,RE*.052));
  beam.visible=el.showSun.checked;scene.add(beam);
 }
+// The 3D canvas always centers Earth (0,0,0). Orthographic projection avoids
+// perspective-size surprises when viewing an orbit from different directions.
+const FRAMING_MARGIN=1.27;
 function fitCamera(resetDirection=false){
- const v=out('canvas'),w=v.clientWidth,h=v.clientHeight;
- if(!w||!h||!camera||!controls)return;
- const halfY=d2r(camera.fov/2),halfX=Math.atan(Math.tan(halfY)*(w/h));
- const half=Math.min(halfX,halfY);
- // Keep a full orbit visible, especially on narrow portrait screens.
- const radius=RE+(+el.alt.value),distance=Math.max(RE*3.5,radius*1.32/Math.sin(half));
- const direction=resetDirection?V(1.9,1.6,1.35).normalize():camera.position.clone().sub(controls.target).normalize();
- camera.position.copy(direction.multiplyScalar(distance));controls.target.set(0,0,0);camera.lookAt(0,0,0);controls.update()
+ if(!camera||!renderer||!controls)return;
+ const canvas=out('canvas'),width=canvas.clientWidth,height=canvas.clientHeight;
+ if(width<1||height<1)return;
+ const aspect=width/height;
+ const orbitRadius=RE+(+el.alt.value);
+ // Fit the entire circle into the smaller viewport dimension with a margin.
+ const halfSpan=orbitRadius*FRAMING_MARGIN;
+ const verticalHalf=halfSpan/Math.min(1,aspect);
+ camera.left=-verticalHalf*aspect;
+ camera.right=verticalHalf*aspect;
+ camera.top=verticalHalf;
+ camera.bottom=-verticalHalf;
+ camera.zoom=1;
+ camera.updateProjectionMatrix();
+ // Keep the target exactly at Earth's center, regardless of previous gestures.
+ const look=resetDirection?V(1.9,1.6,1.35).normalize()
+   : camera.position.clone().sub(controls.target).normalize();
+ if(!Number.isFinite(look.x)||!Number.isFinite(look.y)||!Number.isFinite(look.z)||look.lengthSq()<.1){
+   look.set(1.9,1.6,1.35).normalize();
+ }
+ controls.target.set(0,0,0);
+ camera.position.copy(look.multiplyScalar(RE*7));
+ camera.lookAt(0,0,0);
+ controls.minZoom=.45;
+ controls.maxZoom=1;
+ controls.update();
 }
 function resize(){
- const v=out('canvas'),w=v.clientWidth,h=v.clientHeight;
- if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);fitCamera()
+ if(!camera||!renderer)return;
+ const canvas=out('canvas'),width=canvas.clientWidth,height=canvas.clientHeight;
+ if(width<1||height<1)return;
+ renderer.setSize(width,height,false);
+ fitCamera();
 }
+
 function init(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x081223);
- camera=new THREE.PerspectiveCamera(46,1,30,RE*40);
+ camera=new THREE.OrthographicCamera(-RE*2,RE*2,RE*2,-RE*2,30,RE*40);
  camera.up.set(0,0,1);
  camera.position.set(RE*2.2,RE*2.0,RE*1.35);
  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.outputColorSpace=THREE.SRGBColorSpace;
  out('canvas').appendChild(renderer.domElement);
- controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.07;controls.enablePan=false;controls.minDistance=RE*1.6;controls.maxDistance=RE*30;
+ controls=new OrbitControls(camera,renderer.domElement);
+ controls.enableDamping=false;
+ controls.enablePan=false;
+ controls.enableZoom=true;
+ controls.minZoom=.45;
+ controls.maxZoom=1;
+ controls.target.set(0,0,0);
  scene.add(new THREE.AmbientLight(0x334c78,1.2));
  const light=new THREE.DirectionalLight(0xffffff,3.6);light.name='sunlight';scene.add(light);
  scene.add(makeEarth());
@@ -275,9 +306,9 @@ for(const [id,value] of [['dawn',6],['morning',10.5],['noon',12],['dusk',18]]){
  out(id).addEventListener('click',()=>{el.custom.checked=false;el.ltan.value=value;refresh()})
 }
 out('ideal').addEventListener('click',()=>{el.custom.checked=true;el.inc.value=90;el.day.value=80;el.ltan.value=6;refresh()});
-out('sunView').addEventListener('click',()=>{camera.up.set(0,0,1);camera.position.copy(readouts.sun);fitCamera()});
-out('edgeView').addEventListener('click',()=>{camera.up.set(0,0,1);camera.position.copy(readouts.basis.p);fitCamera()});
-out('resetView').addEventListener('click',()=>{camera.up.set(0,0,1);fitCamera(true)});
+out('sunView').addEventListener('click',()=>{camera.up.set(0,0,1);camera.position.copy(readouts.sun.clone().multiplyScalar(RE*7));controls.target.set(0,0,0);fitCamera()});
+out('edgeView').addEventListener('click',()=>{camera.up.set(0,0,1);camera.position.copy(readouts.basis.p.clone().multiplyScalar(RE*7));controls.target.set(0,0,0);fitCamera()});
+out('resetView').addEventListener('click',()=>{camera.up.set(0,0,1);controls.target.set(0,0,0);fitCamera(true)});
 out('orbitPlay').addEventListener('click',()=>{playOrbit=!playOrbit;out('orbitPlay').classList.toggle('active',playOrbit);out('orbitPlay').textContent=playOrbit?'暫停衛星':'播放衛星運行'});
 out('yearPlay').addEventListener('click',()=>{playYear=!playYear;out('yearPlay').classList.toggle('active',playYear);out('yearPlay').textContent=playYear?'暫停全年':'播放全年變化'});
 try{init()}catch(e){out('err').style.display='block';out('err').textContent='3D 畫面啟動失敗：'+e.message;console.error(e)}
