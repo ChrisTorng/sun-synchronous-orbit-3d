@@ -13,6 +13,7 @@ const tests = [
  {name:'portrait 390x844',width:390,height:844,mobile:true},
  {name:'landscape 780x360',width:780,height:360,mobile:true},
  {name:'narrow portrait 320x640',width:320,height:640,mobile:true},
+ {name:'Samsung Android portrait DPR 3 360x760',width:360,height:760,mobile:true,dpr:3},
 ];
 function check(d,label){
  assert.equal(d.cameraType,'OrthographicCamera',label+': must use orthographic projection');
@@ -21,10 +22,15 @@ function check(d,label){
  assert(d.maxOrbitX<=0.84 && d.maxOrbitY<=0.84,label+': full orbit must remain on-screen '+JSON.stringify(d));
  assert(d.target.every(v=>Math.abs(v)<0.001),label+': rotation target must remain Earth center '+JSON.stringify(d));
  assert(d.zoom<=1.001,label+': zoom must never crop the orbit '+JSON.stringify(d));
+ assert.equal(d.version,'v11.30.2',label+': stale build marker');
+ assert(d.canvasRect && d.webglRect,label+': missing canvas layout diagnostics');
+ for(const field of ['x','y','width','height']){
+  assert(Math.abs(d.canvasRect[field]-d.webglRect[field])<=2,label+': WebGL backing element differs from viewport in '+field+' '+JSON.stringify(d));
+ }
 }
 try{
  for(const t of tests){
-   const context=await browser.newContext({viewport:{width:t.width,height:t.height},isMobile:t.mobile,hasTouch:t.mobile,deviceScaleFactor:1});
+   const context=await browser.newContext({viewport:{width:t.width,height:t.height},isMobile:t.mobile,hasTouch:t.mobile,deviceScaleFactor:t.dpr||1});
    const page=await context.newPage();
    page.setDefaultTimeout(20000);
    const errors=[];
@@ -65,6 +71,13 @@ try{
    await verify('maximum altitude');
    await page.locator('#resetView').click();
    await verify('reset after gestures');
+   // The same tab is reused after a device rotation / browser viewport change.
+   await page.setViewportSize({width:t.height,height:t.width});
+   await page.waitForTimeout(300);
+   await verify('resized and rotated viewport');
+   await page.setViewportSize({width:t.width,height:t.height});
+   await page.waitForTimeout(300);
+   await verify('viewport restored');
    assert.equal(errors.length,0,t.name+': uncaught browser errors: '+errors.join(', '));
    await context.close();
  }
