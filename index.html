@@ -18,7 +18,7 @@ input[type=range]{width:100%;accent-color:#78b9ff;cursor:pointer;min-height:26px
 button{font:inherit;color:var(--fg);padding:7px 11px;border:1px solid #456181;background:#1c3656;border-radius:7px;cursor:pointer;touch-action:manipulation}button:hover{background:#275178}button:focus-visible,input:focus-visible{outline:2px solid #73b8ff;outline-offset:2px}
 button.active{background:#285b68;border-color:var(--green)}button:disabled{opacity:.45;cursor:default}
 .presets button{font-size:12px;padding:5px 9px}.small{font-size:12px;color:var(--muted)}.note{background:#162843;padding:10px;border-left:3px solid #77b8ff;font-size:12px}
-#view{position:relative;min-width:0;min-height:0;overflow:hidden}#canvas{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}#canvas canvas{display:block;max-width:none}
+#view{position:relative;min-width:0;min-height:0;overflow:hidden}#canvas{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}#canvas canvas{display:block;width:100%;height:100%;max-width:none}
 .info{position:absolute;left:14px;bottom:14px;background:#0c152bc9;border:1px solid #314766;border-radius:9px;padding:10px 12px;max-width:min(440px,calc(100% - 28px));font-size:13px;backdrop-filter:blur(6px)}.info details summary{cursor:pointer;color:#a7c9ea;font-size:12px}.info details[open] .metrics{padding-top:8px}.viewbar{position:absolute;top:10px;left:10px;display:flex;gap:5px;z-index:2;flex-wrap:wrap;max-width:calc(100% - 20px)}.viewbar button{font-size:12px;padding:5px 7px;background:#102642e6;border-color:#33516e}.presets{gap:5px}.presets button{font-size:12px;padding:6px 8px}.advanced>summary{display:none}.advanced-body{padding-top:4px}.quick-result{font-size:13px;padding:7px 2px 2px;color:#bfdbf4;white-space:nowrap}.quick-result strong{color:#ffcb62}.advanced[open]>.advanced-body{display:block}
 .metrics{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}.metrics strong{color:var(--fg);font-variant-numeric:tabular-nums}.metrics span{color:var(--muted)}.sun{color:var(--green)}.eclipse{color:var(--red)}
 .legend{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:5px;padding:9px;background:#0c152bc4;border-radius:8px;font-size:12px}
@@ -236,7 +236,7 @@ function resize(){
  if(!camera||!renderer)return;
  const canvas=out('canvas'),width=canvas.clientWidth,height=canvas.clientHeight;
  if(width<1||height<1)return;
- renderer.setSize(width,height,false);
+ renderer.setSize(width,height,true);
  fitCamera();
 }
 function verifyCanvasSize(){
