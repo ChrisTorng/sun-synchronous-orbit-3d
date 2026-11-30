@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0a1122">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>晨昏太陽同步軌道｜3D 幾何實驗室</title>
 <style>
 :root{color-scheme:dark;--bg:#0a1122;--panel:#121d34;--border:#293954;--fg:#eff5ff;--muted:#a6bad4;--yellow:#ffcb62;--red:#fb7583;--green:#55dabd}
@@ -74,7 +75,7 @@ h1{font-size:13px}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 </head>
 <body>
-<header><h1>晨昏太陽同步軌道 · 3D 幾何實驗室</h1><p>不使用真實衛星清單；直接觀察向陽軌道、極軌、日照與地球陰影</p></header>
+<header><h1>晨昏太陽同步軌道 · 3D 幾何實驗室 <small id="build" style="font-weight:400;font-size:10px;color:#94afcf">v11.30.2</small></h1><p>不使用真實衛星清單；直接觀察向陽軌道、極軌、日照與地球陰影</p></header>
 <main>
 <aside id="controlsPanel">
 <div class="primary-controls">
@@ -108,7 +109,7 @@ h1{font-size:13px}
 </aside>
 <section id="view" aria-label="可拖拉旋轉的三維地球與軌道">
 <div id="canvas"></div>
-<div class="viewbar"><button id="resetView">重設視角</button><button id="sunView">正對太陽看</button><button id="edgeView">從側面看</button></div>
+<div class="viewbar"><button id="resetView">重設視角</button><button id="sunView">正對太陽看</button><button id="edgeView">從側面看</button><button id="reloadVersion" title="重新由網站取得最新版本">更新版本</button></div>
 <div class="legend">
 <div><i class="dot" style="background:#ffcb62"></i>有日照的軌道</div><div><i class="dot" style="background:#fb7583"></i>進入地球陰影</div>
 <div><i class="dot" style="background:#68ffdc"></i>衛星位置</div><div><i class="dot" style="background:#95a8e8"></i>比較軌道</div>
@@ -238,6 +239,18 @@ function resize(){
  renderer.setSize(width,height,false);
  fitCamera();
 }
+function verifyCanvasSize(){
+ if(!renderer||!camera||!controls)return;
+ const host=out('canvas'),dom=renderer.domElement,rect=host.getBoundingClientRect(),cr=dom.getBoundingClientRect();
+ if(rect.width<1||rect.height<1)return;
+ // Some mobile browsers restore a cached WebGL canvas at its previous viewport size.
+ // Recover if renderer CSS dimensions or placement disagree with the current host.
+ const mismatch=Math.abs(cr.width-rect.width)>2||Math.abs(cr.height-rect.height)>2||
+  Math.abs(cr.left-rect.left)>2||Math.abs(cr.top-rect.top)>2||
+  Math.abs(renderer.domElement.clientWidth-host.clientWidth)>2||
+  Math.abs(renderer.domElement.clientHeight-host.clientHeight)>2;
+ if(mismatch)resize();
+}
 
 function init(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x081223);
@@ -263,7 +276,13 @@ function init(){
  halo.scale.set(RE*.08,RE*.08,1);sat.add(halo);scene.add(sat);
  orbitGroup=new THREE.Group();scene.add(orbitGroup);
  axis=new THREE.ArrowHelper(V(0,0,1),V(0,0,-RE*1.18),RE*2.36,0xa3c1ec,330,110);scene.add(axis);
- new ResizeObserver(resize).observe(out('canvas'));resize();out('stats').open=window.innerWidth>820;const mq=window.matchMedia('(min-width:821px)');out('advancedControls').open=mq.matches;mq.addEventListener('change',e=>{out('advancedControls').open=e.matches;requestAnimationFrame(resize)});out('advancedControls').addEventListener('toggle',()=>requestAnimationFrame(resize));refresh();
+ new ResizeObserver(resize).observe(out('canvas'));
+ window.addEventListener('resize',resize,{passive:true});
+ window.addEventListener('orientationchange',()=>requestAnimationFrame(resize),{passive:true});
+ window.addEventListener('pageshow',()=>{requestAnimationFrame(resize);setTimeout(resize,160)}, {passive:true});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestAnimationFrame(resize)});
+ window.visualViewport?.addEventListener('resize',()=>requestAnimationFrame(resize),{passive:true});
+ resize();out('stats').open=window.innerWidth>820;const mq=window.matchMedia('(min-width:821px)');out('advancedControls').open=mq.matches;mq.addEventListener('change',e=>{out('advancedControls').open=e.matches;requestAnimationFrame(resize)});out('advancedControls').addEventListener('toggle',()=>requestAnimationFrame(resize));refresh();
  // Small public diagnostics surface for repeatable framing regression tests.
  window.__orbitDebug=()=>{
    camera.updateMatrixWorld();
@@ -312,6 +331,7 @@ function refresh(){
 }
 function frame(t){
  const dt=Math.min(0.06,Math.max(0,(t-lastTick)/1000));lastTick=t;
+ if((Math.floor(t/1000)!==Math.floor((t-dt*1000)/1000)))verifyCanvasSize();
  if(playOrbit){el.phase.value=(+el.phase.value+dt*12)%360;sat.position.copy(at(readouts,d2r(+el.phase.value)));out('phasev').textContent=Math.floor(+el.phase.value)+'°';const node=out('currentLight');if(node){const eclipseNow=dark(sat.position,readouts.sun);node.className=eclipseNow?'eclipse':'sun';node.textContent=eclipseNow?'陰影中':'日照中'}}
  if(playYear){dayTick+=dt*4;if(dayTick>=1){el.day.value=(+el.day.value+Math.floor(dayTick)-1)%365+1;dayTick%=1;refresh()}}
  controls.update();renderer.render(scene,camera);requestAnimationFrame(frame)
@@ -323,7 +343,12 @@ for(const [id,value] of [['dawn',6],['morning',10.5],['noon',12],['dusk',18]]){
 out('ideal').addEventListener('click',()=>{el.custom.checked=true;el.inc.value=90;el.day.value=80;el.ltan.value=6;refresh()});
 out('sunView').addEventListener('click',()=>{camera.up.set(0,0,1);camera.position.copy(readouts.sun.clone().multiplyScalar(RE*7));controls.target.set(0,0,0);fitCamera()});
 out('edgeView').addEventListener('click',()=>{camera.up.set(0,0,1);camera.position.copy(readouts.basis.p.clone().multiplyScalar(RE*7));controls.target.set(0,0,0);fitCamera()});
-out('resetView').addEventListener('click',()=>{camera.up.set(0,0,1);controls.target.set(0,0,0);fitCamera(true)});
+out('resetView').addEventListener('click',()=>{camera.up.set(0,0,1);controls.target.set(0,0,0);resize();fitCamera(true)});
+out('reloadVersion').addEventListener('click',()=>{
+ const url=new URL(location.href);
+ url.searchParams.set('v',String(Date.now()));
+ location.replace(url.href);
+});
 out('orbitPlay').addEventListener('click',()=>{playOrbit=!playOrbit;out('orbitPlay').classList.toggle('active',playOrbit);out('orbitPlay').textContent=playOrbit?'暫停衛星':'播放衛星運行'});
 out('yearPlay').addEventListener('click',()=>{playYear=!playYear;out('yearPlay').classList.toggle('active',playYear);out('yearPlay').textContent=playYear?'暫停全年':'播放全年變化'});
 try{init()}catch(e){out('err').style.display='block';out('err').textContent='3D 畫面啟動失敗：'+e.message;console.error(e)}
