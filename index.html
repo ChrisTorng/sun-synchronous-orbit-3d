@@ -288,6 +288,7 @@ function init(){
    camera.updateMatrixWorld();
    const origin=V(0,0,0).project(camera);
    const orbitPoints=Array.from({length:96},(_,k)=>at(readouts,2*Math.PI*k/96).project(camera));
+   const canvasRect=out('canvas').getBoundingClientRect(),webglRect=renderer.domElement.getBoundingClientRect();
    return {
      cameraType:camera.type,
      originX:origin.x,originY:origin.y,
@@ -295,7 +296,10 @@ function init(){
      maxOrbitY:Math.max(...orbitPoints.map(v=>Math.abs(v.y))),
      target:controls.target.toArray(),
      zoom:camera.zoom,
-     viewWidth:out('canvas').clientWidth,viewHeight:out('canvas').clientHeight
+     viewWidth:out('canvas').clientWidth,viewHeight:out('canvas').clientHeight,
+     canvasRect:{x:canvasRect.x,y:canvasRect.y,width:canvasRect.width,height:canvasRect.height},
+     webglRect:{x:webglRect.x,y:webglRect.y,width:webglRect.width,height:webglRect.height},
+     version:out('build')?.textContent
    };
  };
  requestAnimationFrame(frame)
