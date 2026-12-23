@@ -55,3 +55,7 @@ Cloudflare DNS 設定為 `CNAME sun-synchronous-orbit-3d.christorng.idv.tw → c
 ## 技術
 
 純靜態 HTML、CSS、JavaScript、Three.js 0.169；不需要後端、登入或 API 金鑰。以 GitHub Actions 部署至 GitHub Pages。
+
+## License
+
+The original software and documentation authored for this repository are licensed under the [MIT License](LICENSE). Third-party code, dependencies, models, datasets, taxonomic data, images, media, tutorial materials, and other content retain their own licenses and are not relicensed by this notice. User content, private records, credentials and personal data are not included in this license grant.
